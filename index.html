@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CanlıLink</title>
+<!-- Jitsi Meet External API — free, real server, no install needed -->
+<script src="https://meet.jit.si/external_api.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500;600&display=swap');
+:root{
+  --red:#ff3131;--red2:#a00e0e;
+  --bg:#080808;--s1:#0e0e0e;--s2:#161616;
+  --border:#242424;--text:#f0f0f0;--muted:#4a4a4a;--green:#22c55e;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;}
+
+/* ── MODAL ─────────────────────────────────────────────── */
+#modalBg{
+  position:fixed;inset:0;background:rgba(0,0,0,.95);
+  display:flex;align-items:center;justify-content:center;
+  z-index:6000;backdrop-filter:blur(14px);
+}
+.modal{
+  background:var(--s1);border:1px solid var(--border);
+  border-radius:12px;padding:40px 44px;width:460px;
+  display:flex;flex-direction:column;gap:18px;
+}
+.m-logo{font-family:'Bebas Neue',sans-serif;font-size:34px;letter-spacing:4px;color:var(--red);display:flex;align-items:center;gap:12px;}
+.blink{width:10px;height:10px;border-radius:50%;background:var(--red);box-shadow:0 0 10px var(--red);animation:bl 1s infinite;}
+@keyframes bl{0%,100%{opacity:1}50%{opacity:.15}}
+.m-desc{font-family:'DM Mono',monospace;font-size:12px;color:var(--muted);line-height:1.9;}
+.m-desc b{color:var(--text);}
+.m-desc .highlight{color:var(--green);font-size:11px;}
+
+.role-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.rc{border:1px solid var(--border);border-radius:8px;background:transparent;color:var(--text);cursor:pointer;padding:16px 12px;display:flex;flex-direction:column;align-items:center;gap:7px;transition:all .2s;font-family:'DM Mono',monospace;}
+.rc .ri{font-size:28px;}.rc .rt{font-size:12px;letter-spacing:1px;}.rc .rs{font-size:10px;color:var(--muted);}
+.rc:hover,.rc.sel{border-color:var(--red);background:rgba(255,49,49,.06);}
+.rc.sel{box-shadow:0 0 0 2px rgba(255,49,49,.18);}
+
+.mi{background:var(--s2);border:1px solid var(--border);border-radius:5px;color:var(--text);font-family:'DM Mono',monospace;font-size:13px;padding:11px 14px;outline:none;width:100%;transition:border-color .2s;}
+.mi::placeholder{color:var(--muted);}
+.mi:focus{border-color:var(--red);}
+.mi.upper{text-transform:uppercase;letter-spacing:2px;}
+
+.url-card{
+  background:linear-gradient(135deg,#0a1e0a,#0e0e0e);
+  border:1px solid #1d3a1d;border-radius:8px;
+  padding:13px 15px;cursor:pointer;
+  display:none;transition:border-color .2s;
+}
+.url-card:hover{border-color:var(--green);}
+.uc-label{font-family:'DM Mono',monospace;font-size:9px;letter-spacing:1.5px;color:var(--muted);margin-bottom:5px;}
+.uc-url{font-family:'DM Mono',monospace;font-size:11px;color:var(--green);word-break:break-all;line-height:1.6;}
+.uc-hint{font-family:'DM Mono',monospace;font-size:9px;color:var(--muted);margin-top:5px;line-height:1.6;}
+
+.go{padding:14px;border:none;border-radius:7px;background:var(--red);color:#fff;font-family:'Bebas Neue',sans-serif;font-size:21px;letter-spacing:3px;cursor:pointer;transition:background .15s;}
+.go:hover{background:var(--red2);}
+.go:disabled{background:#333;color:#666;cursor:not-allowed;}
+.m-err{font-family:'DM Mono',monospace;font-size:11px;color:#ff6b6b;display:none;}
+
+/* ── APP SHELL ─────────────────────────────────────────── */
+#app{display:none;height:100vh;flex-direction:column;}
+
+/* TOP BAR */
+#topBar{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:9px 18px;
+  background:rgba(8,8,8,.99);border-bottom:1px solid var(--border);
+  flex-shrink:0;z-index:100;transition:opacity .35s;
+}
+.tb-logo{font-family:'Bebas Neue',sans-serif;font-size:20px;letter-spacing:3px;color:var(--red);display:flex;align-items:center;gap:7px;}
+.tb-dot{width:7px;height:7px;border-radius:50%;background:var(--red);box-shadow:0 0 6px var(--red);animation:bl 1s infinite;}
+.tb-mid{display:flex;align-items:center;gap:9px;flex:1;justify-content:center;}
+.tb-right{display:flex;align-items:center;gap:7px;}
+
+.badge{font-family:'DM Mono',monospace;font-size:10px;letter-spacing:1.5px;padding:4px 9px;border-radius:3px;border:1px solid;}
+.b-live{border-color:var(--red);color:var(--red);display:none;align-items:center;gap:5px;}
+.b-live.on{display:flex;}
+.b-room{border-color:var(--border);color:var(--muted);cursor:pointer;transition:all .2s;}
+.b-room:hover{border-color:var(--green);color:var(--green);}
+.b-vc{border-color:var(--border);color:var(--muted);}
+
+.ib{width:32px;height:32px;border-radius:5px;background:var(--s2);border:1px solid var(--border);color:var(--muted);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:15px;transition:all .2s;}
+.ib:hover{border-color:var(--text);color:var(--text);}
+.ib.act{border-color:var(--red);color:var(--red);}
+
+/* ── CONTENT ───────────────────────────────────────────── */
+#contentArea{flex:1;display:flex;overflow:hidden;}
+
+/* Jitsi container — fills whole area */
+#jitsiWrap{
+  flex:1;position:relative;background:#000;
+  display:flex;align-items:center;justify-content:center;
+}
+#jitsiContainer{position:absolute;inset:0;}
+
+/* Waiting overlay for viewers */
+#waitOverlay{
+  position:absolute;inset:0;background:#000;
+  display:none;flex-direction:column;align-items:center;justify-content:center;
+  gap:16px;z-index:20;
+}
+.wl{font-family:'Bebas Neue',sans-serif;font-size:44px;letter-spacing:6px;color:var(--red);}
+.ws{font-family:'DM Mono',monospace;font-size:11px;color:var(--muted);text-align:center;line-height:2.2;}
+.spin{width:32px;height:32px;border:2px solid var(--border);border-top-color:var(--red);border-radius:50%;animation:sp 1s linear infinite;}
+@keyframes sp{to{transform:rotate(360deg)}}
+
+/* ── SIDEBAR (broadcaster only) ────────────────────────── */
+#sidebar{
+  width:268px;background:var(--s1);border-left:1px solid var(--border);
+  display:flex;flex-direction:column;overflow:hidden;flex-shrink:0;
+  transition:width .28s ease;
+}
+#sidebar.collapsed{width:0;border:none;}
+.ss{padding:13px 15px;border-bottom:1px solid var(--border);}
+.ss-t{font-family:'DM Mono',monospace;font-size:10px;letter-spacing:2px;color:var(--muted);margin-bottom:11px;}
+
+/* Stream button */
+.stbtn{width:100%;padding:13px;border:none;border-radius:6px;font-family:'Bebas Neue',sans-serif;font-size:17px;letter-spacing:3px;cursor:pointer;transition:all .2s;display:flex;align-items:center;justify-content:center;gap:8px;}
+.st-go{background:var(--red);color:#fff;margin-bottom:9px;}.st-go:hover{background:var(--red2);}
+.st-stop{background:transparent;border:1px solid #2a2a2a;color:var(--muted);margin-bottom:9px;}.st-stop:hover{border-color:#555;color:var(--text);}
+
+.sr{display:flex;justify-content:space-between;margin-bottom:5px;}
+.sl{font-family:'DM Mono',monospace;font-size:10px;color:var(--muted);}
+.sv{font-family:'DM Mono',monospace;font-size:10px;color:var(--text);}
+
+/* Invite URL box */
+.inv-box{
+  background:linear-gradient(135deg,#0a1e0a,#101010);
+  border:1px solid #1d3a1d;border-radius:6px;
+  padding:11px 12px;cursor:pointer;transition:border-color .2s;
+}
+.inv-box:hover{border-color:var(--green);}
+.inv-label{font-family:'DM Mono',monospace;font-size:9px;letter-spacing:1.5px;color:var(--muted);margin-bottom:4px;}
+.inv-url{font-family:'DM Mono',monospace;font-size:10px;color:var(--green);word-break:break-all;line-height:1.5;}
+.inv-copy{font-family:'DM Mono',monospace;font-size:9px;color:var(--muted);text-align:right;margin-top:4px;}
+
+/* Vol */
+.vol-row{display:flex;align-items:center;gap:9px;}
+.v-ico{font-size:17px;cursor:pointer;user-select:none;}
+input[type=range]{-webkit-appearance:none;appearance:none;height:3px;border-radius:2px;background:var(--border);outline:none;cursor:pointer;flex:1;}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;border-radius:50%;background:var(--text);cursor:pointer;}
+
+/* Log */
+#chatLog{flex:1;overflow-y:auto;padding:7px 12px;display:flex;flex-direction:column;gap:5px;}
+#chatLog::-webkit-scrollbar{width:2px;}
+#chatLog::-webkit-scrollbar-thumb{background:var(--border);}
+.le{display:flex;gap:7px;font-family:'DM Mono',monospace;font-size:10.5px;animation:fi .25s;}
+@keyframes fi{from{opacity:0;transform:translateY(3px)}to{opacity:1}}
+.lt{color:#2a2a2a;flex-shrink:0;}.lm{color:var(--text);}
+.lm.j{color:var(--green);}.lm.l{color:#333;}.lm.s{color:var(--red);}.lm.i{color:var(--muted);}
+
+/* ── VIEWER BAR ─────────────────────────────────────────── */
+#viewerBar{
+  padding:9px 18px;background:rgba(8,8,8,.99);border-top:1px solid var(--border);
+  display:none;align-items:center;justify-content:center;gap:12px;
+  font-family:'DM Mono',monospace;font-size:11px;color:var(--muted);
+  transition:opacity .35s;
+}
+
+/* ── FULLSCREEN OVERLAY ─────────────────────────────────── */
+#fsOvl{
+  position:fixed;bottom:0;left:0;right:0;padding:20px 26px;
+  background:linear-gradient(transparent,rgba(0,0,0,.9));
+  display:flex;align-items:center;justify-content:space-between;gap:14px;
+  z-index:400;transition:opacity .4s;opacity:0;pointer-events:none;
+}
+#fsOvl.show{opacity:1;pointer-events:auto;}
+.fsl{display:flex;align-items:center;gap:9px;}
+.fsr{display:flex;align-items:center;gap:9px;}
+.fb{font-family:'DM Mono',monospace;font-size:10px;letter-spacing:1.5px;padding:5px 10px;border-radius:3px;}
+.fb-live{background:rgba(255,49,49,.9);color:#fff;display:flex;align-items:center;gap:5px;}
+.fb-info{background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.1);color:rgba(255,255,255,.45);}
+.fvw{display:flex;align-items:center;gap:8px;background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.1);border-radius:6px;padding:6px 12px;}
+.fvi{font-size:16px;cursor:pointer;color:rgba(255,255,255,.8);}
+.fib{width:38px;height:38px;border-radius:6px;background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.1);color:rgba(255,255,255,.8);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:17px;transition:all .2s;backdrop-filter:blur(4px);}
+.fib:hover{border-color:rgba(255,255,255,.45);color:#fff;}
+
+/* TOAST */
+#toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(55px);background:var(--s2);border:1px solid var(--border);border-radius:4px;padding:9px 20px;font-family:'DM Mono',monospace;font-size:11px;color:var(--text);transition:transform .3s;z-index:9999;white-space:nowrap;}
+#toast.show{transform:translateX(-50%) translateY(0);}
+
+#fsOvlVol{width:88px;}
+#fsOvlVol::-webkit-slider-thumb{background:#fff;}
+
+@media(max-width:680px){#sidebar,#sidebarToggle{display:none!important;}.modal{width:96vw;padding:26px 18px;}}
+</style>
+</head>
+<body>
+
+<!-- ══ MODAL ═══════════════════════════════════════════════ -->
+<div id="modalBg">
+<div class="modal">
+  <div class="m-logo"><div class="blink"></div>CANLILINK</div>
+
+  <div class="m-desc" id="mDesc">
+    Ekran paylaşımı sistemi.<br>
+    <b>Yayıncı</b> — ekranını paylaşır, YouTube, Twitch her şey çalışır.<br>
+    <b>İzleyici</b> — sadece linke tıklar, <b>hiçbir şey indirmez</b>, anında izler.<br>
+    <span class="highlight">✓ Farklı ağlardan çalışır &nbsp;✓ Sunucu tabanlı, kasma yok</span>
+  </div>
+
+  <div class="role-grid">
+    <button class="rc sel" id="rB" onclick="pickRole('broadcaster')">
+      <div class="ri">📡</div><div class="rt">YAYINCI</div><div class="rs">Sen yönetirsin</div>
+    </button>
+    <button class="rc" id="rV" onclick="pickRole('viewer')">
+      <div class="ri">👁</div><div class="rt">İZLEYİCİ</div><div class="rs">Sadece izle</div>
+    </button>
+  </div>
+
+  <input class="mi" id="iNick" placeholder="Görünen adın (örn: Ahmet)" maxlength="22" autocomplete="off"/>
+  <input class="mi upper" id="iRoom" placeholder="Oda adı — boş bırak = otomatik oluştur" maxlength="20" autocomplete="off"/>
+
+  <div class="url-card" id="urlCard" onclick="copyInvite()">
+    <div class="uc-label">🔗 DAVET LİNKİ — TIKLAYARAK KOPYALA</div>
+    <div class="uc-url" id="urlText">—</div>
+    <div class="uc-hint">
+      Arkadaşların bu linke tıklar → tarayıcıda açılır → anında izler<br>
+      Hiçbir şey indirme gerekmez ✓
+    </div>
+  </div>
+
+  <div class="m-err" id="mErr"></div>
+  <button class="go" id="goBtn" onclick="enterApp()">BAŞLAT →</button>
+</div>
+</div>
+
+<!-- ══ APP ══════════════════════════════════════════════════ -->
+<div id="app">
+
+  <!-- TOP BAR -->
+  <div id="topBar">
+    <div class="tb-logo"><div class="tb-dot"></div>CANLILINK</div>
+    <div class="tb-mid">
+      <div class="badge b-live" id="liveBadge"><div class="blink" style="width:6px;height:6px;"></div>CANLI</div>
+      <div class="badge b-room" onclick="copyInvite()">ODA: <span id="roomDisp">—</span></div>
+      <div class="badge b-vc">👁 <span id="vcDisp">0</span></div>
+    </div>
+    <div class="tb-right">
+      <button class="ib act" id="sidebarToggle" onclick="toggleSB()">☰</button>
+      <button class="ib" id="fsBtn" onclick="toggleFS()">⛶</button>
+    </div>
+  </div>
+
+  <div id="contentArea">
+
+    <div id="jitsiWrap">
+      <!-- Jitsi injects here -->
+      <div id="jitsiContainer"></div>
+
+      <!-- Viewer waiting screen -->
+      <div id="waitOverlay">
+        <div class="wl">CANLILINK</div>
+        <div class="spin"></div>
+        <div class="ws">Odaya bağlanıyor...<br>Oda: <span id="waitRoom">—</span><br><br>Yayıncı ekranını paylaşmaya başladığında görüntü gelecek.</div>
+      </div>
+    </div>
+
+    <!-- SIDEBAR -->
+    <div id="sidebar">
+
+      <div class="ss">
+        <div class="ss-t">📡 YAYIN</div>
+        <button class="stbtn st-go" id="streamBtn" onclick="startScreenShare()">🖥 EKRANI PAYLAŞ</button>
+        <div class="sr"><span class="sl">Durum</span><span class="sv" id="stStat" style="color:var(--muted)">Hazır</span></div>
+        <div class="sr"><span class="sl">İzleyici</span><span class="sv" style="color:var(--green)" id="stVC">0</span></div>
+        <div class="sr"><span class="sl">Süre</span><span class="sv" id="stTime">00:00</span></div>
+      </div>
+
+      <div class="ss">
+        <div class="ss-t">🔊 SES</div>
+        <div class="vol-row">
+          <span class="v-ico" id="volIco" onclick="toggleMute()">🔊</span>
+          <input type="range" id="volSlider" min="0" max="100" value="80" oninput="setVol(this.value)">
+          <span class="sl" id="volPct">80%</span>
+        </div>
+      </div>
+
+      <div class="ss">
+        <div class="ss-t">🔗 DAVET LİNKİ</div>
+        <div class="inv-box" onclick="copyInvite()">
+          <div class="inv-label">KOPYALA & GÖNDER</div>
+          <div class="inv-url" id="sbInvite">—</div>
+          <div class="inv-copy">Tıkla → kopyalanır ↗</div>
+        </div>
+        <div style="margin-top:8px;font-family:'DM Mono',monospace;font-size:10px;color:var(--muted);line-height:1.8;">
+          İzleyiciler bu linke tıklar,<br>tarayıcıda açılır, hiçbir şey indirmez.
+        </div>
+      </div>
+
+      <div style="padding:7px 12px 5px;border-bottom:1px solid var(--border);">
+        <div class="ss-t" style="margin:0;">📋 AKTİVİTE</div>
+      </div>
+      <div id="chatLog"></div>
+    </div>
+
+  </div>
+
+  <!-- VIEWER BAR -->
+  <div id="viewerBar">
+    <span>Oda: <b style="color:var(--text)" id="vbRoom">—</b></span>
+    <span style="color:var(--border)">│</span>
+    <span>👁 <span id="vbVC">0</span> izleyici</span>
+    <span style="color:var(--border)">│</span>
+    <span id="vbStat" style="color:var(--muted)">Bağlanıyor...</span>
+    <span style="color:var(--border)">│</span>
+    <span class="v-ico" id="vVolIco" onclick="toggleMute()">🔊</span>
+    <input type="range" id="vVolSlider" min="0" max="100" value="80" oninput="setVol(this.value)" style="width:80px;">
+  </div>
+
+</div>
+
+<!-- FULLSCREEN OVERLAY -->
+<div id="fsOvl">
+  <div class="fsl">
+    <div class="fb fb-live" id="fsLive" style="display:none"><div class="blink" style="width:6px;height:6px;background:#fff;box-shadow:none;"></div>CANLI</div>
+    <div class="fb fb-info">ODA: <span id="fsRoom">—</span></div>
+    <div class="fb fb-info">👁 <span id="fsVC">0</span></div>
+  </div>
+  <div class="fsr">
+    <div class="fvw">
+      <span class="fvi" id="fsVolIco" onclick="toggleMute()">🔊</span>
+      <input type="range" id="fsOvlVol" min="0" max="100" value="80"
+        oninput="setVol(this.value)"
+        style="-webkit-appearance:none;appearance:none;width:88px;height:3px;border-radius:2px;background:rgba(255,255,255,.2);outline:none;cursor:pointer;">
+    </div>
+    <button class="fib" onclick="toggleFS()">⛶</button>
+  </div>
+</div>
+<style>#fsOvlVol::-webkit-slider-thumb{-webkit-appearance:none;width:13px;height:13px;border-radius:50%;background:#fff;cursor:pointer;}</style>
+
+<div id="toast"></div>
+
+<script>
+// ═══════════════════════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════════════════════
+let role='broadcaster', nick='', room='';
+let jitsiApi=null;
+let isSharing=false, streamStart=null, timerInt=null;
+let isFS=false, mouseTmr=null, isMuted=false, lastVol=80;
+let viewerCnt=0;
+
+const $=id=>document.getElementById(id);
+const ts=()=>new Date().toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+const gen=()=>'CANLI'+Math.random().toString(36).substring(2,7).toUpperCase();
+
+// ═══════════════════════════════════════════════════════════
+//  URL PARAM — auto detect viewer + room
+// ═══════════════════════════════════════════════════════════
+(()=>{
+  const p=new URLSearchParams(location.search);
+  const r=p.get('room');
+  if(r){
+    $('iRoom').value=r;
+    pickRole('viewer');
+    $('mDesc').innerHTML=`
+      <b style="color:var(--green)">✅ Odaya davet edildin!</b><br>
+      Kullanıcı adını yaz ve <b>Başlat</b>'a bas.<br>
+      <span style="font-size:10px;color:var(--muted)">Oda: ${r} — indirme gerekmez, direkt izlersin</span>`;
+  }
+})();
+
+// ═══════════════════════════════════════════════════════════
+//  MODAL
+// ═══════════════════════════════════════════════════════════
+function pickRole(r){
+  role=r;
+  $('rB').classList.toggle('sel',r==='broadcaster');
+  $('rV').classList.toggle('sel',r==='viewer');
+  if(r==='broadcaster') refreshURLCard();
+  else $('urlCard').style.display='none';
+}
+
+function buildURL(r){
+  return location.href.split('?')[0]+'?room='+(r||'???');
+}
+
+function refreshURLCard(){
+  const r=($('iRoom').value.trim().toUpperCase())||'XXXXXX';
+  $('urlText').textContent=buildURL(r);
+  $('urlCard').style.display='block';
+}
+
+$('iRoom').addEventListener('input', e=>{
+  e.target.value=e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'');
+  if(role==='broadcaster') refreshURLCard();
+});
+
+function copyInvite(){
+  const url=buildURL(room||$('iRoom').value.trim().toUpperCase());
+  navigator.clipboard.writeText(url).then(()=>toast('✅ Davet linki kopyalandı!'));
+}
+
+function enterApp(){
+  const n=$('iNick').value.trim();
+  let r=$('iRoom').value.trim().toUpperCase().replace(/[^A-Z0-9]/g,'');
+  const err=$('mErr');
+  if(!n){err.textContent='⚠ Görünen adını gir!';err.style.display='block';return;}
+  if(role==='viewer'&&!r){err.textContent='⚠ İzleyici için oda adı gerekli!';err.style.display='block';return;}
+  err.style.display='none';
+  nick=n;
+  room=r||gen();
+  if(role==='broadcaster') history.replaceState(null,'','?room='+room);
+  $('modalBg').style.display='none';
+  boot();
+}
+
+// ═══════════════════════════════════════════════════════════
+//  BOOT — launch Jitsi
+// ═══════════════════════════════════════════════════════════
+function boot(){
+  $('app').style.display='flex';
+  ['roomDisp','waitRoom','vbRoom','fsRoom'].forEach(id=>{const e=$(id);if(e)e.textContent=room;});
+  $('sbInvite').textContent=buildURL(room);
+
+  if(role==='viewer'){
+    $('sidebar').style.display='none';
+    $('sidebarToggle').style.display='none';
+    $('viewerBar').style.display='flex';
+    $('waitOverlay').style.display='flex';
+    addLog('👁 Odaya bağlanılıyor...','i');
+  } else {
+    addLog('📡 Oda hazır — "Ekranı Paylaş" butonuna bas','i');
+    addLog('🔗 Linki kopyalayıp arkadaşlarına gönder','i');
+  }
+
+  launchJitsi();
+  setupFS();
+  setupMouse();
+}
+
+// ═══════════════════════════════════════════════════════════
+//  JITSI LAUNCH
+//  — Broadcaster: joins with camera/mic OFF, screen share ON
+//  — Viewer: joins with camera/mic OFF, can only watch
+// ═══════════════════════════════════════════════════════════
+function launchJitsi(){
+  const isBroadcaster = role==='broadcaster';
+
+  const options={
+    roomName: 'canlilink-'+room,   // unique room prefix
+    parentNode: $('jitsiContainer'),
+    width: '100%',
+    height: '100%',
+    userInfo:{ displayName: nick + (isBroadcaster?' [YAYINCI]':'') },
+    configOverwrite:{
+      // UI
+      startWithAudioMuted: true,
+      startWithVideoMuted: true,
+      disableVideoBackground: true,
+      prejoinPageEnabled: false,
+      disableInviteFunctions: !isBroadcaster,
+      // Disable all Jitsi UI that viewers should not touch
+      toolbarButtons: isBroadcaster
+        ? ['microphone','camera','desktop','fullscreen','tileview','settings','raisehand','chat','hangup']
+        : ['fullscreen','tileview'],
+      // Performance — reduce kasma
+      p2p:{ enabled:false },                     // force server relay, not peer-to-peer
+      maxFullResolutionParticipants: 1,
+      resolution: 720,
+      constraints:{
+        video:{
+          aspectRatio: 16/9,
+          height:{ ideal:720, max:1080, min:360 }
+        }
+      },
+      // Disable features viewers can't use
+      disablePolls: true,
+      disableReactions: true,
+      hideConferenceSubject: true,
+      hideConferenceTimer: isBroadcaster ? false : true,
+    },
+    interfaceConfigOverwrite:{
+      SHOW_JITSI_WATERMARK: false,
+      SHOW_WATERMARK_FOR_GUESTS: false,
+      SHOW_BRAND_WATERMARK: false,
+      BRAND_WATERMARK_LINK: '',
+      SHOW_POWERED_BY: false,
+      DISPLAY_WELCOME_FOOTER: false,
+      HIDE_INVITE_MORE_HEADER: true,
+      MOBILE_APP_PROMO: false,
+      SHOW_CHROME_EXTENSION_BANNER: false,
+      TOOLBAR_ALWAYS_VISIBLE: false,
+      DEFAULT_BACKGROUND: '#080808',
+      DISABLE_JOIN_LEAVE_NOTIFICATIONS: !isBroadcaster,
+      FILM_STRIP_MAX_HEIGHT: isBroadcaster ? 80 : 0,   // viewers see no filmstrip
+      VERTICAL_FILMSTRIP: false,
+      TILE_VIEW_MAX_COLUMNS: 1,
+    }
+  };
+
+  jitsiApi = new JitsiMeetExternalAPI('meet.jit.si', options);
+
+  // ── Events ──
+  jitsiApi.on('readyToClose',()=>{
+    addLog('⬛ Jitsi bağlantısı kapandı','l');
+  });
+
+  jitsiApi.on('videoConferenceJoined', ()=>{
+    addLog('✅ Odaya girildi','j');
+    if(role==='viewer'){
+      $('waitOverlay').style.display='none';
+      $('vbStat').textContent='🟢 Bağlandı — yayın başlayınca görüntü gelir';
+    }
+    // Broadcaster: mute mic and cam by default
+    if(role==='broadcaster'){
+      jitsiApi.executeCommand('toggleAudio');   // mute mic
+      jitsiApi.executeCommand('toggleVideo');   // hide cam
+    }
+  });
+
+  jitsiApi.on('participantJoined', p=>{
+    viewerCnt++; updateVC();
+    addLog(`👁 Biri katıldı`,'j');
+  });
+
+  jitsiApi.on('participantLeft', p=>{
+    viewerCnt=Math.max(0,viewerCnt-1); updateVC();
+    addLog(`⚪ Biri ayrıldı`,'l');
+  });
+
+  jitsiApi.on('screenSharingStatusChanged', e=>{
+    isSharing=e.on;
+    if(e.on){
+      $('streamBtn').className='stbtn st-stop';
+      $('streamBtn').innerHTML='⬛ PAYLAŞIMI DURDUR';
+      $('stStat').textContent='CANLI'; $('stStat').style.color='var(--red)';
+      $('liveBadge').classList.add('on'); $('fsLive').style.display='flex';
+      streamStart=Date.now(); timerInt=setInterval(tick,1000);
+      addLog('🔴 Ekran paylaşımı başladı!','s');
+    } else {
+      $('streamBtn').className='stbtn st-go';
+      $('streamBtn').innerHTML='🖥 EKRANI PAYLAŞ';
+      $('stStat').textContent='Hazır'; $('stStat').style.color='var(--muted)';
+      $('liveBadge').classList.remove('on'); $('fsLive').style.display='none';
+      clearInterval(timerInt); $('stTime').textContent='00:00';
+      addLog('⬛ Ekran paylaşımı durdu','l');
+    }
+  });
+
+  jitsiApi.on('audioMuteStatusChanged', e=>{
+    isMuted=e.muted;
+    const ico=isMuted?'🔇':'🔊';
+    [$('volIco'),$('vVolIco'),$('fsVolIco')].forEach(i=>{if(i)i.textContent=ico;});
+  });
+}
+
+// ═══════════════════════════════════════════════════════════
+//  SCREEN SHARE
+// ═══════════════════════════════════════════════════════════
+function startScreenShare(){
+  if(!jitsiApi) return;
+  if(!isSharing){
+    jitsiApi.executeCommand('toggleShareScreen');
+  } else {
+    jitsiApi.executeCommand('toggleShareScreen');
+  }
+}
+
+function tick(){
+  const s=Math.floor((Date.now()-streamStart)/1000);
+  $('stTime').textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
+}
+
+// ═══════════════════════════════════════════════════════════
+//  VOLUME
+// ═══════════════════════════════════════════════════════════
+function setVol(v){
+  lastVol=Number(v);
+  [$('volSlider'),$('vVolSlider'),$('fsOvlVol')].forEach(s=>{if(s)s.value=v;});
+  if($('volPct'))$('volPct').textContent=Math.round(v)+'%';
+  if(jitsiApi) jitsiApi.executeCommand('setNoiseSuppressionEnabled',{enabled:false});
+  const ico=v==0?'🔇':v<50?'🔉':'🔊';
+  [$('volIco'),$('vVolIco'),$('fsVolIco')].forEach(i=>{if(i)i.textContent=ico;});
+}
+
+function toggleMute(){
+  if(jitsiApi) jitsiApi.executeCommand('toggleAudio');
+}
+
+// ═══════════════════════════════════════════════════════════
+//  UI HELPERS
+// ═══════════════════════════════════════════════════════════
+function updateVC(){
+  ['vcDisp','stVC','fsVC','vbVC'].forEach(id=>{const e=$(id);if(e)e.textContent=viewerCnt;});
+}
+function addLog(msg,cls=''){
+  const log=$('chatLog');
+  const el=document.createElement('div'); el.className='le';
+  el.innerHTML=`<span class="lt">${ts()}</span><span class="lm ${cls}">${msg}</span>`;
+  log.prepend(el);
+  const es=log.querySelectorAll('.le'); if(es.length>80)es[es.length-1].remove();
+}
+function toast(msg,dur=2600){
+  const t=$('toast'); t.textContent=msg; t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),dur);
+}
+let sbOpen=true;
+function toggleSB(){
+  sbOpen=!sbOpen;
+  $('sidebar').classList.toggle('collapsed',!sbOpen);
+  $('sidebarToggle').classList.toggle('act',sbOpen);
+}
+
+// ═══════════════════════════════════════════════════════════
+//  FULLSCREEN
+// ═══════════════════════════════════════════════════════════
+function setupFS(){
+  document.addEventListener('fullscreenchange',()=>{
+    isFS=!!document.fullscreenElement;
+    $('fsBtn').textContent=isFS?'✕':'⛶';
+    if(!isFS){
+      $('fsOvl').classList.remove('show');
+      $('topBar').style.opacity=''; $('topBar').style.pointerEvents='';
+      $('viewerBar').style.opacity='';
+      document.body.style.cursor='';
+    }
+  });
+}
+function toggleFS(){
+  if(!isFS) document.documentElement.requestFullscreen();
+  else document.exitFullscreen();
+}
+
+// ═══════════════════════════════════════════════════════════
+//  MOUSE HIDE
+// ═══════════════════════════════════════════════════════════
+function setupMouse(){
+  let hidden=false;
+  function show(){
+    $('fsOvl').classList.add('show');
+    $('topBar').style.opacity='1'; $('topBar').style.pointerEvents='auto';
+    $('viewerBar').style.opacity='1';
+    document.body.style.cursor='default';
+    hidden=false;
+  }
+  function hide(){
+    $('fsOvl').classList.remove('show');
+    $('topBar').style.opacity='0'; $('topBar').style.pointerEvents='none';
+    $('viewerBar').style.opacity='0';
+    document.body.style.cursor='none';
+    hidden=true;
+  }
+  document.addEventListener('mousemove',()=>{
+    if(!isFS)return;
+    if(hidden)show();
+    clearTimeout(mouseTmr);
+    mouseTmr=setTimeout(()=>{ if(isFS)hide(); },2500);
+  });
+}
+
+// ═══════════════════════════════════════════════════════════
+//  KEYBOARD
+// ═══════════════════════════════════════════════════════════
+document.addEventListener('keydown',e=>{
+  if($('modalBg').style.display!=='none')return;
+  if(e.key==='f'||e.key==='F') toggleFS();
+  if(e.key==='m'||e.key==='M') toggleMute();
+});
+$('iNick').addEventListener('keydown',e=>{if(e.key==='Enter')$('iRoom').focus();});
+$('iRoom').addEventListener('keydown',e=>{if(e.key==='Enter')enterApp();});
+
+refreshURLCard();
+</script>
+</body>
+</html>
